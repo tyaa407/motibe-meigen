@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>みんなのモチベ名言</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--text:#2b2623;--sub:#7a716a;--accent:#b4532a;--line:#e8e1d8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1917;--card:#292524;--text:#f3efe9;--sub:#a8a098;--accent:#e08a5c;--line:#3b3633;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Mincho ProN","Yu Mincho",serif;line-height:1.7}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px;text-align:center}
+.lead{color:var(--sub);text-align:center;margin:0 0 20px;font-size:.9rem}
+form,.q,.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+textarea,input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+textarea{min-height:84px;resize:vertical}
+button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer}
+button:disabled{opacity:.5}
+nav{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.tab{background:var(--card);color:var(--text);border:1px solid var(--line);padding:22px 16px;font-size:1.1rem}
+.back,.link{background:none;color:var(--accent);padding:4px 0;margin-bottom:12px}
+.link{margin:0;padding:4px 8px}
+.sub{background:var(--bg);color:var(--text);border:1px solid var(--line);margin-left:8px}
+[hidden]{display:none!important}
+.q p{margin:0 0 8px;font-size:1.1rem}
+.q .by{color:var(--sub);font-size:.9rem;text-align:right}
+.who{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:.9rem;color:var(--sub)}
+.who .link{margin-left:auto}
+.ic{width:34px;height:34px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex:none}
+.ic{overflow:hidden}
+.ic img{width:100%;height:100%;object-fit:cover}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px}
+.grid button{background:var(--bg);color:inherit;border:2px solid transparent;padding:6px 0;font-size:1.3rem}
+.grid button.on{border-color:var(--accent)}
+.msg{color:var(--sub);text-align:center;font-size:.9rem;margin:12px 0}
+.me{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>みんなのモチベ名言</h1>
+<p class="lead">心に残った言葉を、みんなでシェアしよう</p>
+<nav id="nav"><button type="button" id="nv" class="tab">名言を見る</button><button type="button" id="np" class="tab">名言を投稿する</button></nav>
+
+<section id="sp" hidden>
+<button type="button" class="back">← 戻る</button>
+<div class="box" id="au" hidden>
+<div style="margin-bottom:8px">投稿するにはログインしてください</div>
+<input id="em" type="email" autocomplete="email" placeholder="メールアドレス">
+<input id="pw" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）">
+<button type="button" id="li">ログイン</button><button type="button" id="su" class="sub">新規登録</button>
+<div class="msg" id="am"></div>
+</div>
+<div class="me" id="me" hidden><div class="ic" id="mi"></div><b id="mn"></b><button type="button" class="link" id="ed">変更</button><button type="button" class="link" id="lo">ログアウト</button></div>
+<div class="box" id="pf" hidden>
+<div style="margin-bottom:8px">プロフィールを決めよう（アイコンと名前）</div>
+<div class="ic" id="pv" style="margin-bottom:10px;width:56px;height:56px" hidden></div>
+<div class="grid" id="grid"></div>
+<div style="margin-bottom:10px"><label class="link" style="cursor:pointer">📷 写真から選ぶ<input id="pt" type="file" accept="image/*" hidden></label><button type="button" class="link" id="pc" hidden>写真をやめる</button></div>
+<input id="pn" maxlength="20" placeholder="表示する名前">
+<button type="button" id="ps">保存</button>
+<div class="msg" id="pm"></div>
+</div>
+<form id="f" hidden>
+<textarea id="t" maxlength="200" placeholder="名言を入力" required></textarea>
+<input id="a" maxlength="40" placeholder="言った人（わからなければ空欄でOK）">
+<button id="b" type="submit">投稿する</button>
+<div class="msg" id="fm"></div>
+</form>
+</section>
+
+<section id="sv" hidden><button type="button" class="back">← 戻る</button><div id="list"><div class="msg">読み込み中…</div></div></section>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,query,orderBy,limit,onSnapshot,addDoc,doc,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const cfg={
+  apiKey:"AIzaSyDKD-d16c3UtjzshzeNih98uoJQH5ANKwk",
+  authDomain:"motibe-meigen.firebaseapp.com",
+  projectId:"motibe-meigen",
+  messagingSenderId:"956223037781",
+  appId:"1:956223037781:web:fe6fa9e3ecc640ec75cfdc"
+};
+const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+const ICONS=['😀','😎','🦊','🐱','🐶','🐼','🦁','🐸','🌟','🔥','🌸','🍀','🚀','🎧','🍙','☕'];
+let me=null,quotes=[],profiles={},editing=false,chosen=ICONS[0],photo=null;
+function setAv(el,p){el.textContent='';if(p&&p.photo){const i=document.createElement('img');i.src=p.photo;i.alt='';el.appendChild(i)}else el.textContent=(p&&p.icon)||'👤'}
+function showPv(){$('pv').hidden=!photo;$('pc').hidden=!photo;if(photo)setAv($('pv'),{photo})}
+
+function msg(el,t){el.textContent='';const d=document.createElement('div');d.className='msg';d.textContent=t;el.appendChild(d)}
+
+function renderList(){
+  const list=$('list');
+  if(!quotes.length){msg(list,'まだ名言がありません。最初の1件を投稿してみましょう。');return}
+  list.textContent='';
+  quotes.forEach(x=>{
+    const p=profiles[x.uid]||{};
+    const c=document.createElement('div');c.className='q';
+    const w=document.createElement('div');w.className='who';
+    const i=document.createElement('div');i.className='ic';setAv(i,p);
+    const n=document.createElement('span');n.textContent=p.name||'名無しさん';
+    w.append(i,n);
+    if(me&&me.uid===x.uid){
+      const d=document.createElement('button');d.className='link';d.textContent='削除';
+      d.onclick=async()=>{if(confirm('この名言を削除しますか？'))try{await deleteDoc(doc(db,'quotes',x.id))}catch(e){alert('削除できませんでした。')}};
+      w.appendChild(d);
+    }
+    const t=document.createElement('p');t.textContent='“'+x.text+'”';
+    const by=document.createElement('div');by.className='by';by.textContent='— '+(x.author||'よみ人しらず');
+    c.append(w,t,by);list.appendChild(c);
+  });
+}
+
+function drawGrid(){
+  const g=$('grid');g.textContent='';
+  ICONS.forEach(e=>{const b=document.createElement('button');b.type='button';b.textContent=e;if(e===chosen)b.className='on';b.onclick=()=>{chosen=e;photo=null;showPv();drawGrid()};g.appendChild(b)});
+}
+
+function renderPost(){
+  const mp=me?profiles[me.uid]:null;
+  $('au').hidden=!!me;
+  $('me').hidden=!me||!mp;
+  $('pf').hidden=!me||(!!mp&&!editing);
+  $('f').hidden=!me||!mp||editing;
+  if(mp){setAv($('mi'),mp);$('mn').textContent=mp.name}
+  if(me&&(!mp||editing)){if(mp){$('pn').value=mp.name;chosen=mp.icon;photo=mp.photo||null}drawGrid();showPv()}
+}
+
+onAuthStateChanged(auth,u=>{me=u;editing=false;renderPost();renderList()});
+onSnapshot(collection(db,'profiles'),s=>{profiles={};s.forEach(d=>{profiles[d.id]=d.data()});renderList();renderPost()},()=>{});
+onSnapshot(query(collection(db,'quotes'),orderBy('createdAt','desc'),limit(100)),
+  s=>{quotes=s.docs.map(d=>({id:d.id,...d.data()}));renderList()},
+  ()=>msg($('list'),'読み込みに失敗しました。時間をおいて開き直してください。'));
+
+const ERR={
+  'auth/invalid-email':'メールアドレスの形式が正しくありません。',
+  'auth/missing-password':'パスワードを入力してください。',
+  'auth/weak-password':'パスワードは6文字以上にしてください。',
+  'auth/email-already-in-use':'このメールアドレスはすでに登録されています。ログインしてください。',
+  'auth/invalid-credential':'メールアドレスまたはパスワードが違います。',
+  'auth/too-many-requests':'試行回数が多すぎます。しばらくしてからお試しください。'
+};
+async function doAuth(create){
+  const e=$('em').value.trim(),p=$('pw').value;
+  $('am').textContent='';$('li').disabled=$('su').disabled=true;
+  try{await (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,e,p);$('pw').value=''}
+  catch(err){$('am').textContent=ERR[err.code]||'うまくいきませんでした（'+err.code+'）。'}
+  $('li').disabled=$('su').disabled=false;
+}
+$('li').onclick=()=>doAuth(false);
+$('su').onclick=()=>doAuth(true);
+$('lo').onclick=()=>signOut(auth);
+$('pt').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const s=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,96,96);photo=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);$('pm').textContent='';showPv()};
+  img.onerror=()=>{$('pm').textContent='この画像は読み込めませんでした。'};
+  img.src=u;e.target.value='';
+};
+$('pc').onclick=()=>{photo=null;showPv()};
+$('ed').onclick=()=>{editing=true;renderPost()};
+
+$('ps').onclick=async()=>{
+  const name=$('pn').value.trim();
+  if(!name){$('pm').textContent='名前を入力してください。';return}
+  $('ps').disabled=true;$('pm').textContent='';
+  try{await setDoc(doc(db,'profiles',me.uid),{name,icon:chosen,...(photo?{photo}:{})});editing=false}
+  catch(e){$('pm').textContent='保存できませんでした。'}
+  $('ps').disabled=false;
+};
+
+$('f').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const text=$('t').value.trim();
+  if(!text||!me)return;
+  $('b').disabled=true;$('fm').textContent='';
+  try{
+    await addDoc(collection(db,'quotes'),{text,author:$('a').value.trim(),uid:me.uid,createdAt:Date.now()});
+    $('f').reset();location.hash='view';
+  }catch(e){$('fm').textContent='投稿できませんでした。'}
+  $('b').disabled=false;
+});
+
+const sp=$('sp'),sv=$('sv'),nav=$('nav');
+function route(){const h=location.hash;nav.hidden=h==='#view'||h==='#post';sp.hidden=h!=='#post';sv.hidden=h!=='#view'}
+$('nv').onclick=()=>{location.hash='view'};
+$('np').onclick=()=>{location.hash='post'};
+document.querySelectorAll('.back').forEach(b=>{b.onclick=()=>{location.hash=''}});
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
